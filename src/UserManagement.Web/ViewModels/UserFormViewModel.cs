@@ -63,6 +63,9 @@ public class UserFormViewModel : IValidatableObject
     [RegularExpression(ValidationPatterns.Pincode, ErrorMessage = ValidationPatterns.PincodeMessage)]
     public string? Pincode { get; set; }
 
+    /// <summary>Set by a hidden field in the Edit form's address section. Without it a post never changes the saved address.</summary>
+    public bool AddressSectionPosted { get; set; }
+
     /// <summary>True when at least one address field has a value.</summary>
     public bool HasAddress => new[] { Address1, Address2, City, State, Country, Pincode }.Any(v => !string.IsNullOrWhiteSpace(v));
 
@@ -83,12 +86,22 @@ public class UserFormViewModel : IValidatableObject
 
         if (string.IsNullOrWhiteSpace(State))
             yield return new ValidationResult("Please select a state.", [nameof(State)]);
-        else if (!AddressOptions.IndianStates.Contains(State))
+        else if (!StateMatchesCountry())
             yield return new ValidationResult("Please select a valid state.", [nameof(State)]);
 
         if (string.IsNullOrWhiteSpace(Country))
             yield return new ValidationResult("Please select a country.", [nameof(Country)]);
         else if (!AddressOptions.Countries.Contains(Country))
             yield return new ValidationResult("Please select a valid country.", [nameof(Country)]);
+
+        // Russian postal codes start with 1-6 (the shared pattern already guarantees six digits, no leading 0).
+        if (Country == "Russia" && !string.IsNullOrWhiteSpace(Pincode) && Pincode[0] > '6')
+            yield return new ValidationResult("Russian pincodes start with a digit from 1 to 6.", [nameof(Pincode)]);
     }
+
+    // The state must belong to the selected country; with no valid country yet, any listed state is accepted.
+    private bool StateMatchesCountry() =>
+        AddressOptions.Countries.Contains(Country ?? "")
+            ? AddressOptions.StatesFor(Country).Contains(State!)
+            : AddressOptions.IndianStates.Contains(State!) || AddressOptions.RussianRegions.Contains(State!);
 }

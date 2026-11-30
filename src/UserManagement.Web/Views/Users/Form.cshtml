@@ -2,6 +2,9 @@
 @using Microsoft.AspNetCore.Mvc.Rendering
 @{
     ViewData["Title"] = Model.IsEdit ? "Edit User" : "Create User";
+    var StateItems = AddressOptions.IndianStates.Select(s => new SelectListItem(s, s, false) { Group = new SelectListGroup { Name = "India" } })
+        .Concat(AddressOptions.RussianRegions.Select(s => new SelectListItem(s, s, false) { Group = new SelectListGroup { Name = "Russia" } }))
+        .ToList();
 }
 <div class="row">
     <div class="col-xl-8">
@@ -35,7 +38,7 @@
                         <div class="col-md-4">
                             <label asp-for="Role" class="form-label"></label> <span class="text-danger">*</span>
                             <select asp-for="Role" asp-items="ViewBag.Roles" class="form-select">
-                                <option value="">-- Select role --</option>
+                                <option value="">-- Select --</option>
                             </select>
                             <span asp-validation-for="Role" class="text-danger small"></span>
                         </div>
@@ -68,10 +71,11 @@
                         <hr class="my-4" />
                         <h5 class="mb-1"><i class="bi bi-geo-alt-fill me-1"></i> Address</h5>
                         <p class="text-secondary small">Optional. Leave all address fields blank for no address; if you fill any, Address 1, City, State, Country and Pincode are required.</p>
+                        <input type="hidden" name="AddressSectionPosted" value="true" />
                         <div class="row g-3" id="addressSection">
                             <div class="col-md-6">
                                 <label asp-for="Address1" class="form-label"></label>
-                                <input asp-for="Address1" class="form-control" autocomplete="address-line1" />
+                                <input asp-for="Address1" class="form-control" autocomplete="address-line1" data-val="true" data-val-addressrequired="Address 1 is required when an address is entered." />
                                 <span asp-validation-for="Address1" class="text-danger small"></span>
                             </div>
                             <div class="col-md-6">
@@ -81,26 +85,26 @@
                             </div>
                             <div class="col-md-4">
                                 <label asp-for="City" class="form-label"></label>
-                                <input asp-for="City" class="form-control" autocomplete="address-level2" />
+                                <input asp-for="City" class="form-control" autocomplete="address-level2" data-val="true" data-val-addressrequired="City is required when an address is entered." />
                                 <span asp-validation-for="City" class="text-danger small"></span>
                             </div>
                             <div class="col-md-4">
                                 <label asp-for="State" class="form-label"></label>
-                                <select asp-for="State" asp-items="@(new SelectList(AddressOptions.IndianStates))" class="form-select">
-                                    <option value="">-- Select state --</option>
+                                <select asp-for="State" asp-items="@StateItems" class="form-select" data-val="true" data-val-addressrequired="Please select a state.">
+                                    <option value="">-- Select --</option>
                                 </select>
                                 <span asp-validation-for="State" class="text-danger small"></span>
                             </div>
                             <div class="col-md-4">
                                 <label asp-for="Country" class="form-label"></label>
-                                <select asp-for="Country" asp-items="@(new SelectList(AddressOptions.Countries))" class="form-select">
-                                    <option value="">-- Select country --</option>
+                                <select asp-for="Country" asp-items="@(new SelectList(AddressOptions.Countries))" class="form-select" data-val="true" data-val-addressrequired="Please select a country.">
+                                    <option value="">-- Select --</option>
                                 </select>
                                 <span asp-validation-for="Country" class="text-danger small"></span>
                             </div>
                             <div class="col-md-4">
                                 <label asp-for="Pincode" class="form-label"></label>
-                                <input asp-for="Pincode" class="form-control" inputmode="numeric" maxlength="6" autocomplete="postal-code" />
+                                <input asp-for="Pincode" class="form-control" inputmode="numeric" maxlength="6" autocomplete="postal-code" data-val="true" data-val-addressrequired="Pincode is required when an address is entered." />
                                 <span asp-validation-for="Pincode" class="text-danger small"></span>
                             </div>
                         </div>
@@ -130,6 +134,12 @@
         <script>
             // State and Country: type to filter the options. The underlying <select> is kept, so the
             // form posts exactly the same values and the server-side checks still apply.
+            // Address fields are only required once any address field is filled (mirrors UserFormViewModel.Validate).
+            $.validator.addMethod('addressrequired', (value) =>
+                (value && value.trim() !== '') ||
+                !Array.from(document.querySelectorAll('#addressSection input, #addressSection select')).some(e => e.value && e.value.trim() !== ''));
+            $.validator.unobtrusive.adapters.addBool('addressrequired');
+
             const searchable = (selector, placeholder) => new TomSelect(selector, {
                 maxOptions: null,
                 placeholder: placeholder,

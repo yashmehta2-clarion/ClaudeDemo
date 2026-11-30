@@ -3,7 +3,7 @@ using UserManagement.Web.ViewModels;
 
 namespace UserManagement.Web.Services;
 
-/// <summary>Address values for a user. Passing null to <see cref="IUserService.UpdateAsync"/> removes the address.</summary>
+/// <summary>Address values for a user. Passing null to <see cref="IUserService.UpdateAsync"/> leaves the address unchanged unless removeAddress is true.</summary>
 public record AddressInput(string Address1, string? Address2, string City, string State, string Country, string Pincode);
 
 public interface IUserService
@@ -17,7 +17,7 @@ public interface IUserService
     Task<AppUser?> ValidateCredentialsAsync(string email, string password, CancellationToken ct = default);
 
     Task<AppUser> CreateAsync(string firstName, string lastName, string email, UserRole role, string password, CancellationToken ct = default);
-    Task<AppUser?> UpdateAsync(int id, string firstName, string lastName, string email, UserRole role, string? newPassword, AddressInput? address = null, CancellationToken ct = default);
+    Task<AppUser?> UpdateAsync(int id, string firstName, string lastName, string email, UserRole role, string? newPassword, AddressInput? address = null, bool removeAddress = false, CancellationToken ct = default);
     Task<bool> DeleteAsync(int id, CancellationToken ct = default);
 
     /// <summary>Filtered, sorted and paged list. When <paramref name="visibleRole"/> is set, only users of that role are returned.</summary>
