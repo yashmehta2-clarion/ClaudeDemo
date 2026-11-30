@@ -60,7 +60,7 @@ public class UserService(AppDbContext db, IPasswordHasher<AppUser> hasher) : IUs
         return user;
     }
 
-    public async Task<AppUser?> UpdateAsync(int id, string firstName, string lastName, string email, UserRole role, string? newPassword, AddressInput? address = null, CancellationToken ct = default)
+    public async Task<AppUser?> UpdateAsync(int id, string firstName, string lastName, string email, UserRole role, string? newPassword, AddressInput? address = null, bool removeAddress = false, CancellationToken ct = default)
     {
         var user = await db.Users.Include(u => u.Address).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return null;
@@ -75,7 +75,7 @@ public class UserService(AppDbContext db, IPasswordHasher<AppUser> hasher) : IUs
 
         if (address is null)
         {
-            if (user.Address is not null)
+            if (removeAddress && user.Address is not null)
                 db.Remove(user.Address);
         }
         else

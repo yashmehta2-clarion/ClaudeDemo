@@ -119,7 +119,7 @@ public class UsersController(IUserService users) : Controller
             ? new AddressInput(model.Address1!, model.Address2, model.City!, model.State!, model.Country!, model.Pincode!)
             : null;
 
-        var user = await users.UpdateAsync(id, model.FirstName, model.LastName, model.Email, model.Role!.Value, model.Password, address, HttpContext.RequestAborted);
+        var user = await users.UpdateAsync(id, model.FirstName, model.LastName, model.Email, model.Role!.Value, model.Password, address, removeAddress: model.AddressSectionPosted && !model.HasAddress, ct: HttpContext.RequestAborted);
         TempData["Success"] = $"User '{user!.FullName}' was updated.";
         return RedirectToAction(nameof(Index));
     }

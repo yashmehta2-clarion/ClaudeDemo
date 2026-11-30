@@ -24,7 +24,7 @@ public partial class AppFlowTests
         var f = new Dictionary<string, string>
         {
             ["FirstName"] = "Addr", ["LastName"] = "Tester", ["Email"] = email, ["Role"] = "User",
-            ["Password"] = "", ["ConfirmPassword"] = ""
+            ["Password"] = "", ["ConfirmPassword"] = "", ["AddressSectionPosted"] = "true"
         };
         foreach (var kv in address ?? new()) f[kv.Key] = kv.Value;
         return f;
@@ -43,7 +43,7 @@ public partial class AppFlowTests
 
         var edit = await c.GetStringAsync($"/Users/Edit/{id}");
         Assert.Contains("id=\"addressSection\"", edit);
-        Assert.Contains("<option>Maharashtra</option>", edit);
+        Assert.Contains("<option value=\"Maharashtra\">Maharashtra</option>", edit);
         Assert.Contains("<option>Russia</option>", edit);
         Assert.Contains("<option>India</option>", edit);
 
@@ -65,15 +65,15 @@ public partial class AppFlowTests
         Assert.Contains("value=\"Near Station\"", page);
         Assert.Contains("value=\"Pune\"", page);
         Assert.Contains("value=\"411001\"", page);
-        Assert.Contains("<option selected=\"selected\">Maharashtra</option>", page);
+        Assert.Contains("<option selected=\"selected\" value=\"Maharashtra\">Maharashtra</option>", page);
         Assert.Contains("<option selected=\"selected\">India</option>", page);
 
         // Update (switch country to Russia, change city)
-        var changed = PuneAddress(); changed["City"] = "Moscow"; changed["Country"] = "Russia"; changed["Pincode"] = "101000";
+        var changed = PuneAddress(); changed["City"] = "Moscow"; changed["Country"] = "Russia"; changed["State"] = "Moscow"; changed["Pincode"] = "101000";
         var upd = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, changed));
         Assert.Equal(HttpStatusCode.Redirect, upd.StatusCode);
         page = await c.GetStringAsync($"/Users/Edit/{id}");
-        Assert.Contains("value=\"Moscow\"", page);
+        Assert.Matches("id=\"City\"[^>]*value=\"Moscow\"", page);
         Assert.Contains("<option selected=\"selected\">Russia</option>", page);
         Assert.DoesNotContain("value=\"Pune\"", page);
 
@@ -81,7 +81,8 @@ public partial class AppFlowTests
         var clear = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email));
         Assert.Equal(HttpStatusCode.Redirect, clear.StatusCode);
         page = await c.GetStringAsync($"/Users/Edit/{id}");
-        Assert.DoesNotContain("value=\"Moscow\"", page);
+        Assert.DoesNotMatch("id=\"City\"[^>]*value=\"Moscow\"", page);
+        Assert.DoesNotContain("selected=\"selected\" value=\"Moscow\"", page);
         Assert.DoesNotContain("selected=\"selected\">Russia", page);
     }
 
@@ -92,6 +93,55 @@ public partial class AppFlowTests
         var (c, id) = await AdminWithNewUserAsync(email);
         var res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email));
         Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Edit_post_without_the_address_section_keeps_the_saved_address()
+    {
+        const string email = "addr.keep@example.com";
+        var (c, id) = await AdminWithNewUserAsync(email);
+        await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, PuneAddress()));
+
+        // A client that never rendered the address section posts no address fields and no marker.
+        var fields = EditFields(email); fields.Remove("AddressSectionPosted");
+        var res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", fields);
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+        Assert.Contains("value=\"Pune\"", await c.GetStringAsync($"/Users/Edit/{id}"));
+    }
+
+    [Fact]
+    public async Task State_must_belong_to_the_selected_country_and_russian_pincode_must_start_1_to_6()
+    {
+        const string email = "addr.country@example.com";
+        var (c, id) = await AdminWithNewUserAsync(email);
+
+        var mismatch = PuneAddress(); mismatch["Country"] = "Russia"; // Maharashtra is not a Russian region
+        var res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, mismatch));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("Please select a valid state.", await res.Content.ReadAsStringAsync());
+
+        var reverse = PuneAddress(); reverse["State"] = "Moscow"; // Moscow is not an Indian state
+        res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, reverse));
+        Assert.Contains("Please select a valid state.", await res.Content.ReadAsStringAsync());
+
+        var badRuPin = new Dictionary<string, string> { ["Address1"] = "Tverskaya 1", ["City"] = "Moscow", ["State"] = "Moscow", ["Country"] = "Russia", ["Pincode"] = "701000" };
+        res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, badRuPin));
+        Assert.Contains("Russian pincodes start with a digit from 1 to 6.", await res.Content.ReadAsStringAsync());
+
+        badRuPin["Pincode"] = "101000";
+        res = await PostFormAsync(c, $"/Users/Edit/{id}", $"/Users/Edit/{id}", EditFields(email, badRuPin));
+        Assert.Equal(HttpStatusCode.Redirect, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Address_fields_carry_client_side_conditional_required_rules_and_selects_use_standard_placeholder()
+    {
+        var (c, id) = await AdminWithNewUserAsync("addr.client@example.com");
+        var edit = await c.GetStringAsync($"/Users/Edit/{id}");
+        Assert.Equal(5, Regex.Matches(edit, "data-val-addressrequired=").Count); // Address 1, City, State, Country, Pincode
+        Assert.Contains("$.validator.unobtrusive.adapters.addBool('addressrequired')", edit);
+        Assert.Contains("name=\"AddressSectionPosted\" value=\"true\"", edit);
+        Assert.Equal(3, Regex.Matches(edit, "<option value=\"\">-- Select --</option>").Count); // Role, State, Country
     }
 
     [Fact]
@@ -177,7 +227,7 @@ public partial class AppFlowTests
         Assert.Contains("refreshThrottle: 0", edit); // no 300 ms debounce: Enter must act on the filtered list, not a stale one
 
         // The plain <select> stays underneath, so the form still posts the same values.
-        Assert.Contains("<select class=\"form-select\" id=\"State\" name=\"State\">", edit);
+        Assert.Contains("id=\"State\" name=\"State\"", edit);
 
         var create = await c.GetStringAsync("/Users/Create");
         Assert.DoesNotContain("tom-select", create);
