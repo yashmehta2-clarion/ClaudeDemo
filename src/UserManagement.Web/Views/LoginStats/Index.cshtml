@@ -1,0 +1,185 @@
+@using UserManagement.Web.Services
+@model LoginStatsViewModel
+@{
+    ViewData["Title"] = "Login Statistics";
+    var q = Model.Query;
+    var rangeText = $"{Model.ChartFrom:dd MMM yyyy} – {Model.ChartTo:dd MMM yyyy}";
+
+    object RouteFor(string? sortBy = null, string? sortDir = null, int? page = null) => new
+    {
+        userId = q.UserId, from = q.From?.ToString("yyyy-MM-dd"), to = q.To?.ToString("yyyy-MM-dd"),
+        search = q.Search, status = q.Status,
+        sortBy = sortBy ?? q.SortBy, sortDir = sortDir ?? q.SortDir, page = page ?? q.Page, pageSize = q.PageSize
+    };
+
+    // Clicking a header sorts by it ascending; clicking it again toggles direction.
+    string SortUrl(string column) =>
+        Url.Action("Index", RouteFor(column, q.SortBy == column && !q.Descending ? "desc" : "asc", 1))!;
+    string SortIcon(string column) =>
+        q.SortBy != column ? "bi-arrow-down-up text-body-tertiary" : q.Descending ? "bi-sort-down" : "bi-sort-up";
+    string AriaSort(string column) =>
+        q.SortBy != column ? "none" : q.Descending ? "descending" : "ascending";
+
+    var first = Model.TotalCount == 0 ? 0 : (q.Page - 1) * q.PageSize + 1;
+    var last = Math.Min(q.Page * q.PageSize, Model.TotalCount);
+}
+
+<!-- Filters -->
+<div class="card card-primary card-outline mb-3">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="row g-2 align-items-end" role="search">
+            <input type="hidden" name="sortBy" value="@q.SortBy" />
+            <input type="hidden" name="sortDir" value="@q.SortDir" />
+            <input type="hidden" name="pageSize" value="@q.PageSize" />
+            <div class="col-md-6 col-lg-3">
+                <label for="userId" class="form-label small mb-1">User <span class="text-secondary">· charts and grid</span></label>
+                <select id="userId" name="userId" class="form-select">
+                    <option value="">-- Select --</option>
+                    @foreach (var u in Model.UserOptions)
+                    {
+                        <option value="@u.Id" selected="@(q.UserId == u.Id)">@u.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 col-6">
+                <label for="from" class="form-label small mb-1">Login from <span class="text-secondary">· charts and grid</span></label>
+                <input id="from" name="from" type="date" value="@q.From?.ToString("yyyy-MM-dd")" class="form-control" />
+            </div>
+            <div class="col-md-2 col-6">
+                <label for="to" class="form-label small mb-1">Login to <span class="text-secondary">· charts and grid</span></label>
+                <input id="to" name="to" type="date" value="@q.To?.ToString("yyyy-MM-dd")" class="form-control" />
+            </div>
+            <div class="w-100 d-none d-lg-block"></div>
+            <div class="col-md-6 col-lg-5">
+                <label for="search" class="form-label small mb-1">Search <span class="text-secondary">· grid only</span></label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input id="search" name="search" value="@q.Search" class="form-control" placeholder="First name, last name or email" maxlength="100" />
+                </div>
+            </div>
+            <div class="col-md-3 col-lg-2">
+                <label for="status" class="form-label small mb-1">Status <span class="text-secondary">· grid only</span></label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">-- Select --</option>
+                    @foreach (var s in Enum.GetValues<LoginSessionStatus>())
+                    {
+                        <option value="@s" selected="@(q.Status == s)">@(s == LoginSessionStatus.LoggedOut ? "Logged out" : s.ToString())</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel-fill"></i> Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row">
+    <div class="col-lg-8">
+        <partial name="_HoursBarChart" model="Model" />
+    </div>
+    <div class="col-lg-4">
+        <partial name="_TodayHoursPie" model="Model" />
+    </div>
+</div>
+
+<!-- Grid -->
+<div class="card card-primary card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="bi bi-clock-history me-1"></i> Login history
+            <span class="badge text-bg-secondary ms-1">@Model.TotalCount</span>
+        </h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0" id="loginStatsTable">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col" style="width:4rem">#</th>
+                    <th scope="col" aria-sort="@AriaSort(LoginStatsSortColumns.User)"><a class="sort-link" href="@SortUrl(LoginStatsSortColumns.User)">User <i class="bi @SortIcon(LoginStatsSortColumns.User)"></i></a></th>
+                    <th scope="col" aria-sort="@AriaSort(LoginStatsSortColumns.Email)"><a class="sort-link" href="@SortUrl(LoginStatsSortColumns.Email)">Email <i class="bi @SortIcon(LoginStatsSortColumns.Email)"></i></a></th>
+                    <th scope="col">Role</th>
+                    <th scope="col" aria-sort="@AriaSort(LoginStatsSortColumns.Login)"><a class="sort-link" href="@SortUrl(LoginStatsSortColumns.Login)">Login date <i class="bi @SortIcon(LoginStatsSortColumns.Login)"></i></a></th>
+                    <th scope="col">Login time</th>
+                    <th scope="col" aria-sort="@AriaSort(LoginStatsSortColumns.Logout)"><a class="sort-link" href="@SortUrl(LoginStatsSortColumns.Logout)">Logout time <i class="bi @SortIcon(LoginStatsSortColumns.Logout)"></i></a></th>
+                    <th scope="col" class="text-end">Duration</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">IP address</th>
+                </tr>
+                </thead>
+                <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center text-secondary py-4">No logins match your filter.</td></tr>
+                }
+                @for (var i = 0; i < Model.Rows.Count; i++)
+                {
+                    var r = Model.Rows[i];
+                    var thisSession = r.SessionId == Model.CurrentSessionId;
+                    <tr>
+                        <td>@(first + i)</td>
+                        <td>@r.FullName @if (thisSession) { <span class="badge text-bg-info ms-1">This session</span> }</td>
+                        <td><a href="mailto:@r.Email">@r.Email</a></td>
+                        <td><span class="badge @(r.Role == UserRole.Admin ? "text-bg-danger" : "text-bg-secondary")">@r.Role</span></td>
+                        <td>@r.LoginLocal.ToString("dd MMM yyyy")</td>
+                        <td class="text-nowrap">@r.LoginLocal.ToString("HH:mm:ss")</td>
+                        <td class="text-nowrap">
+                            @if (r.LogoutLocal is null) { <span class="text-secondary">—</span> }
+                            else if (r.LogoutLocal.Value.Date == r.LoginLocal.Date) { @r.LogoutLocal.Value.ToString("HH:mm:ss") }
+                            else { @r.LogoutLocal.Value.ToString("dd MMM yyyy HH:mm:ss") }
+                        </td>
+                        <td class="text-end font-monospace text-nowrap">@LoginSessionRules.FormatDuration(r.Duration)</td>
+                        <td>
+                            @switch (r.Status)
+                            {
+                                case LoginSessionStatus.Active: <span class="badge text-bg-success">Active</span> break;
+                                case LoginSessionStatus.LoggedOut: <span class="badge text-bg-secondary">Logged out</span> break;
+                                default: <span class="badge text-bg-warning">Expired</span> break;
+                            }
+                        </td>
+                        <td>@if (string.IsNullOrEmpty(r.IpAddress)) { <span class="text-secondary">—</span> } else { <span class="font-monospace">@r.IpAddress</span> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-secondary mt-2 mb-0">
+            <strong>Active</strong> sessions were used within the last 8 hours; their duration counts up to now.
+            <strong>Expired</strong> sessions were never signed out; their logout time is the last activity seen.
+            Times are in server local time.
+        </p>
+    </div>
+
+    <div class="card-footer clearfix d-flex flex-wrap align-items-center gap-2">
+        <div class="small text-secondary me-auto">Showing @first–@last of @Model.TotalCount</div>
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-1">
+            <input type="hidden" name="userId" value="@q.UserId" />
+            <input type="hidden" name="from" value="@q.From?.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="to" value="@q.To?.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="search" value="@q.Search" />
+            <input type="hidden" name="status" value="@q.Status" />
+            <input type="hidden" name="sortBy" value="@q.SortBy" />
+            <input type="hidden" name="sortDir" value="@q.SortDir" />
+            <label for="pageSize" class="small text-secondary">Rows</label>
+            <select id="pageSize" name="pageSize" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                @foreach (var s in LoginStatsViewModel.PageSizes)
+                {
+                    <option value="@s" selected="@(s == q.PageSize)">@s</option>
+                }
+            </select>
+        </form>
+        <nav aria-label="Login history pages">
+            <ul class="pagination pagination-sm m-0">
+                <li class="page-item @(q.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@Url.Action("Index", RouteFor(page: q.Page - 1))">&laquo;</a></li>
+                @for (var p = Math.Max(1, q.Page - 2); p <= Math.Min(Model.TotalPages, q.Page + 2); p++)
+                {
+                    <li class="page-item @(p == q.Page ? "active" : "")"><a class="page-link" href="@Url.Action("Index", RouteFor(page: p))">@p</a></li>
+                }
+                <li class="page-item @(q.Page >= Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@Url.Action("Index", RouteFor(page: q.Page + 1))">&raquo;</a></li>
+            </ul>
+        </nav>
+    </div>
+</div>

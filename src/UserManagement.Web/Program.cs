@@ -22,6 +22,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // ---- Services ---------------------------------------------------------------
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ILoginSessionService, LoginSessionService>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -30,7 +32,7 @@ builder.Services
         options.LoginPath = "/Account/Login";
         options.LogoutPath = "/Account/Logout";
         options.AccessDeniedPath = "/Account/AccessDenied";
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.ExpireTimeSpan = LoginSessionRules.ActiveWindow;
         options.SlidingExpiration = true;
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
