@@ -10,7 +10,7 @@ using UserManagement.Web.ViewModels;
 namespace UserManagement.Web.Controllers;
 
 [AllowAnonymous]
-public class AccountController(IUserService users, IConfiguration config, ILogger<AccountController> logger) : Controller
+public class AccountController(IUserService users, ILoginSessionService sessions, IConfiguration config, ILogger<AccountController> logger) : Controller
 {
     private bool AllowAdminSelfRegistration => config.GetValue("Registration:AllowAdminRole", true);
 
@@ -38,9 +38,15 @@ public class AccountController(IUserService users, IConfiguration config, ILogge
             return View(model);
         }
 
+        var sessionId = await sessions.StartAsync(
+            user.Id,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString(),
+            HttpContext.RequestAborted);
+
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            AuthCookieHelper.CreatePrincipal(user),
+            AuthCookieHelper.CreatePrincipal(user, sessionId),
             new AuthenticationProperties { IsPersistent = model.RememberMe });
 
         logger.LogInformation("User {Email} signed in.", user.Email);
@@ -81,6 +87,9 @@ public class AccountController(IUserService users, IConfiguration config, ILogge
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        if (User.GetSessionId() is { } sessionId)
+            await sessions.EndAsync(sessionId, HttpContext.RequestAborted);
+
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }

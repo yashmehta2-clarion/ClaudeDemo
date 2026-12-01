@@ -88,3 +88,50 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201075141_AddLoginSessions'
+)
+BEGIN
+    CREATE TABLE [LoginSessions] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [LoginAtUtc] datetime2 NOT NULL,
+        [LastActivityUtc] datetime2 NOT NULL,
+        [LogoutAtUtc] datetime2 NULL,
+        [IpAddress] nvarchar(45) NULL,
+        [UserAgent] nvarchar(256) NULL,
+        CONSTRAINT [PK_LoginSessions] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_LoginSessions_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201075141_AddLoginSessions'
+)
+BEGIN
+    CREATE INDEX [IX_LoginSessions_LoginAtUtc] ON [LoginSessions] ([LoginAtUtc]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201075141_AddLoginSessions'
+)
+BEGIN
+    CREATE INDEX [IX_LoginSessions_UserId] ON [LoginSessions] ([UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201075141_AddLoginSessions'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201075141_AddLoginSessions', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

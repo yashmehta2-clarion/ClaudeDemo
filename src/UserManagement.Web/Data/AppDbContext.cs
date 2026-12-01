@@ -6,6 +6,7 @@ namespace UserManagement.Web.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<LoginSession> LoginSessions => Set<LoginSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,5 +20,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         modelBuilder.Entity<UserAddress>().ToTable("UserAddresses");
+
+        modelBuilder.Entity<LoginSession>(e =>
+        {
+            e.ToTable("LoginSessions");
+            e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(s => s.LoginAtUtc);
+            e.HasIndex(s => s.UserId);
+        });
     }
 }
