@@ -68,6 +68,45 @@ namespace UserManagement.Web.Data.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("UserManagement.Web.Models.LoginSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTime>("LastActivityUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LoginAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LogoutAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoginAtUtc");
+
+                    b.HasIndex("SessionId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("LoginSessions", (string)null);
+                });
+
             modelBuilder.Entity("UserManagement.Web.Models.UserAddress", b =>
                 {
                     b.Property<int>("Id")
@@ -117,6 +156,17 @@ namespace UserManagement.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("UserAddresses", (string)null);
+                });
+
+            modelBuilder.Entity("UserManagement.Web.Models.LoginSession", b =>
+                {
+                    b.HasOne("UserManagement.Web.Models.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("UserManagement.Web.Models.UserAddress", b =>

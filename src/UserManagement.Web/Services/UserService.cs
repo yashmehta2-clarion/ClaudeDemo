@@ -99,6 +99,7 @@ public class UserService(AppDbContext db, IPasswordHasher<AppUser> hasher) : IUs
         // Include the address so it is removed with the user even on providers that don't cascade.
         var user = await db.Users.Include(u => u.Address).FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return false;
+        db.LoginSessions.RemoveRange(db.LoginSessions.Where(s => s.UserId == id)); // also covers providers that don't cascade
         db.Users.Remove(user);
         await db.SaveChangesAsync(ct);
         return true;

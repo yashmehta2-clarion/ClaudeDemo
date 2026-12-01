@@ -1,0 +1,68 @@
+@using System.Globalization
+@using UserManagement.Web.Services
+@model LoginStatsViewModel
+@{
+    const double Radius = 40, Stroke = 22, Cx = 60, Cy = 60;
+    var circ = 2 * Math.PI * Radius;
+    var inv = CultureInfo.InvariantCulture;
+    var picked = Model.Query.UserId;
+    string Color(int idx) => idx == 0 ? "var(--chart-other)" : $"var(--chart-{idx})";
+    var offset = 0.0;
+}
+<div class="card card-primary card-outline mb-3" id="todayHoursPie">
+    <div class="card-header">
+        <h3 class="card-title"><i class="bi bi-pie-chart-fill me-1"></i> Today's hours</h3>
+    </div>
+    <div class="card-body">
+        <svg viewBox="0 0 120 120" class="d-block mx-auto" style="max-width:11rem" role="img" aria-label="Hours logged in today by user">
+            @if (Model.PieSlices.Count == 0)
+            {
+                <circle cx="@Cx" cy="@Cy" r="@Radius" fill="none" stroke="var(--chart-other)" stroke-width="@Stroke" />
+            }
+            else
+            {
+                @foreach (var s in Model.PieSlices)
+                {
+                    var len = s.Share * circ;
+                    var gap = Model.PieSlices.Count > 1 ? 2.0 : 0.0; // 2px body-bg gap between slices
+                    var mid = (offset + len / 2) / circ * 2 * Math.PI - Math.PI / 2;
+                    var pulled = picked is not null && s.UserId == picked;
+                    var dx = pulled ? Math.Cos(mid) * 5 : 0;
+                    var dy = pulled ? Math.Sin(mid) * 5 : 0;
+                    var dim = picked is not null && s.UserId != picked;
+                    <circle cx="@Cx" cy="@Cy" r="@Radius" fill="none" stroke="@Color(s.ColorIndex)" stroke-width="@Stroke"
+                            stroke-dasharray="@Math.Max(0, len - gap).ToString("0.###", inv) @circ.ToString("0.###", inv)"
+                            stroke-dashoffset="@((-offset).ToString("0.###", inv))"
+                            transform="rotate(-90 @Cx @Cy) translate(@dx.ToString("0.##", inv) @dy.ToString("0.##", inv))"
+                            opacity="@(dim ? "0.35" : "1")"><title>@s.Label: @LoginSessionRules.FormatHours(s.Hours)</title></circle>
+                    offset += len;
+                }
+            }
+        </svg>
+
+        @if (Model.PieSlices.Count == 0)
+        {
+            <p class="text-center text-secondary mt-3 mb-1">No logins today.</p>
+        }
+        else
+        {
+            <ul class="list-unstyled small mt-3 mb-0 pie-legend">
+                @foreach (var s in Model.PieSlices)
+                {
+                    var dim = picked is not null && s.UserId != picked;
+                    <li class="d-flex align-items-center gap-2 @(dim ? "opacity-50" : "")">
+                        <span class="pie-swatch" style="background:@Color(s.ColorIndex)"></span>
+                        <span class="me-auto text-truncate">@s.Label</span>
+                        <span class="font-monospace">@LoginSessionRules.FormatHours(s.Hours)</span>
+                        <span class="font-monospace text-secondary text-end" style="min-width:2.5rem">@((s.Share * 100).ToString("0", inv))%</span>
+                    </li>
+                }
+            </ul>
+        }
+        <p class="small text-secondary mt-3 mb-0">
+            <strong class="text-body">Total today: @LoginSessionRules.FormatHours(Model.PieTotal)</strong>
+            @if (Model.PieUserCount > 0) { <text> across @Model.PieUserCount @(Model.PieUserCount == 1 ? "user" : "users")</text> }
+            · as of @Model.AsOfLocal.ToString("HH:mm")
+        </p>
+    </div>
+</div>

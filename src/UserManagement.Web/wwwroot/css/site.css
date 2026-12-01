@@ -5,3 +5,25 @@
 .input-group > .form-floating + .input-group-text { border-left: 0; }
 /* Tom Select (searchable State/Country dropdowns): keep the clear button from covering the caret */
 .ts-wrapper.form-select { padding: 0; }
+
+/* Login Statistics: chart colours (see the design tokens) and the hand-drawn charts */
+:root {
+    --chart-1: #0d6efd; --chart-1-soft: #9ec5fe; --chart-2: #d9600b; --chart-3: #13896b;
+    --chart-4: #6f42c1; --chart-5: #d63384; --chart-other: #adb5bd;
+}
+[data-bs-theme="dark"] {
+    --chart-1: #3d8bfd; --chart-1-soft: #1d4f9c; --chart-2: #e8721c; --chart-3: #1aa883;
+    --chart-4: #9370e0; --chart-5: #dc5592; --chart-other: #6c757d;
+}
+.pie-swatch { width: .75rem; height: .75rem; border-radius: 2px; flex: none; }
+.chart-user { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr 5rem; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.chart-user-track { border-left: 1px solid var(--bs-border-color); }
+.chart-bar-h { height: 1.25rem; min-width: 2px; background: var(--chart-1); border-radius: 0 4px 4px 0; }
+.chart-user-value { text-align: right; font-size: .85rem; }
+.chart-days { display: flex; align-items: stretch; gap: .35rem; overflow-x: auto; }
+.chart-day { flex: 1 0 2.75rem; display: flex; flex-direction: column; align-items: center; font-size: .75rem; }
+.chart-day-track { height: 9rem; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--bs-border-color); }
+.chart-bar-v { width: 70%; min-height: 2px; background: var(--chart-1); border-radius: 4px 4px 0 0; }
+.chart-bar-v.soft { background: var(--chart-1-soft); }
+.chart-day-value { font-family: var(--bs-font-monospace); color: var(--bs-body-color); }
+.chart-day-label { color: var(--bs-secondary-color); white-space: nowrap; }

@@ -1,0 +1,52 @@
+@using UserManagement.Web.Services
+@model LoginStatsViewModel
+@{
+    var picked = Model.SelectedUserName is not null;
+    var title = picked ? $"{Model.SelectedUserName} · hours per day" : "Hours logged in";
+    var max = picked
+        ? Model.BarDays.Select(d => d.Hours.TotalSeconds).DefaultIfEmpty(0).Max()
+        : Model.BarUsers.Select(u => u.Hours.TotalSeconds).DefaultIfEmpty(0).Max();
+    double Pct(TimeSpan h) => max <= 0 ? 0 : Math.Round(h.TotalSeconds / max * 100, 1);
+}
+<div class="card card-primary card-outline mb-3" id="hoursBarChart">
+    <div class="card-header">
+        <h3 class="card-title"><i class="bi bi-bar-chart-fill me-1"></i> @title</h3>
+        <div class="card-tools small text-secondary">@Model.ChartFrom.ToString("dd MMM yyyy") – @Model.ChartTo.ToString("dd MMM yyyy")</div>
+    </div>
+    <div class="card-body">
+        @if (picked)
+        {
+            <div class="chart-days" role="img" aria-label="@title, @Model.ChartFrom.ToString("dd MMM") to @Model.ChartTo.ToString("dd MMM")">
+                @foreach (var d in Model.BarDays)
+                {
+                    <div class="chart-day" title="@d.Day.ToString("dd MMM yyyy"): @LoginSessionRules.FormatHours(d.Hours)">
+                        <div class="chart-day-value">@LoginSessionRules.FormatHours(d.Hours)</div>
+                        <div class="chart-day-track"><div class="chart-bar-v @(d.IsToday ? "" : "soft")" style="height:@(Pct(d.Hours).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+                        <div class="chart-day-label">@d.Day.ToString("dd MMM")</div>
+                    </div>
+                }
+            </div>
+        }
+        else if (Model.BarUsers.Count == 0)
+        {
+            <p class="text-center text-secondary my-4">No logins in this range.</p>
+        }
+        else
+        {
+            <div class="chart-users" role="img" aria-label="@title by user">
+                @foreach (var u in Model.BarUsers)
+                {
+                    <div class="chart-user" title="@u.Name: @LoginSessionRules.FormatHours(u.Hours)">
+                        <div class="chart-user-name text-truncate">@u.Name</div>
+                        <div class="chart-user-track"><div class="chart-bar-h" style="width:@(Pct(u.Hours).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+                        <div class="chart-user-value font-monospace">@LoginSessionRules.FormatHours(u.Hours)</div>
+                    </div>
+                }
+            </div>
+            @if (Model.MoreUsers > 0)
+            {
+                <p class="small text-secondary mb-0 mt-2">+@Model.MoreUsers more users · see the grid</p>
+            }
+        }
+    </div>
+</div>

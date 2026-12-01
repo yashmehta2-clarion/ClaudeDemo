@@ -10,7 +10,7 @@ using UserManagement.Web.ViewModels;
 namespace UserManagement.Web.Controllers;
 
 [AllowAnonymous]
-public class AccountController(IUserService users, IConfiguration config, ILogger<AccountController> logger) : Controller
+public class AccountController(IUserService users, ILoginSessionService loginSessions, IConfiguration config, ILogger<AccountController> logger) : Controller
 {
     private bool AllowAdminSelfRegistration => config.GetValue("Registration:AllowAdminRole", true);
 
@@ -38,9 +38,10 @@ public class AccountController(IUserService users, IConfiguration config, ILogge
             return View(model);
         }
 
+        var sessionId = await loginSessions.StartAsync(user.Id, ClientIp(), HttpContext.RequestAborted);
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            AuthCookieHelper.CreatePrincipal(user),
+            AuthCookieHelper.CreatePrincipal(user, sessionId),
             new AuthenticationProperties { IsPersistent = model.RememberMe });
 
         logger.LogInformation("User {Email} signed in.", user.Email);
@@ -81,12 +82,21 @@ public class AccountController(IUserService users, IConfiguration config, ILogge
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {
+        if (User.GetSessionId() is { } sessionId)
+            await loginSessions.EndAsync(sessionId, HttpContext.RequestAborted);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
     }
 
     [HttpGet]
     public IActionResult AccessDenied() => View();
+
+    // The connection's address only: X-Forwarded-For can be forged by the client unless a trusted proxy sets it.
+    private string? ClientIp()
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress;
+        return ip is null ? null : (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
+    }
 
     private void PopulateRoles()
     {
